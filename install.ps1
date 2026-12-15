@@ -18,6 +18,12 @@ if (Test-Path $TargetDir) {
     $BackupDir = "$TargetDir.backup-$Stamp"
     Copy-Item -Path $TargetDir -Destination $BackupDir -Recurse -Force
     Write-Host "Backup da config anterior salvo em: $BackupDir" -ForegroundColor DarkGray
+
+    $EmergencySave = Join-Path $TargetDir "emergencysave.xopp"
+    if (Test-Path $EmergencySave) {
+        Remove-Item -Path $EmergencySave -Force
+        Write-Host "Arquivo emergencysave.xopp antigo removido (preservado no backup) para aplicar o template escuro na abertura." -ForegroundColor Yellow
+    }
 }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir "palettes") | Out-Null
@@ -27,9 +33,24 @@ Copy-Item -Path (Join-Path $SourceDir "toolbar.ini") -Destination (Join-Path $Ta
 Copy-Item -Path (Join-Path $SourceDir "palettes\samsung-tab-s10-dark.gpl") -Destination (Join-Path $TargetDir "palettes\samsung-tab-s10-dark.gpl") -Force
 Copy-Item -Path (Join-Path $SourceDir "plugins\FitWidthCenter\*") -Destination (Join-Path $TargetDir "plugins\FitWidthCenter\") -Force
 
-# Ajusta o caminho da paleta para o usuario atual deste PC
+# Detecta automaticamente o template padrao do LaTeX instalado neste PC
+$LatexTemplateCandidates = @(
+    (Join-Path $env:LOCALAPPDATA "Programs\Xournal++\share\xournalpp\resources\default_template.tex"),
+    "C:\Program Files\Xournal++\share\xournalpp\resources\default_template.tex",
+    "C:\Program Files (x86)\Xournal++\share\xournalpp\resources\default_template.tex"
+)
+$LatexTemplatePath = ""
+foreach ($Candidate in $LatexTemplateCandidates) {
+    if (Test-Path $Candidate) {
+        $LatexTemplatePath = $Candidate
+        break
+    }
+}
+
+# Ajusta os caminhos para o usuario e instalacao atuais deste PC
 $SettingsContent = Get-Content -Path (Join-Path $SourceDir "settings.xml") -Raw -Encoding UTF8
 $SettingsContent = $SettingsContent.Replace("{{XOURNALPP_DIR}}", $TargetDir)
+$SettingsContent = $SettingsContent.Replace("{{LATEX_TEMPLATE_PATH}}", $LatexTemplatePath)
 [System.IO.File]::WriteAllText((Join-Path $TargetDir "settings.xml"), $SettingsContent, [System.Text.UTF8Encoding]::new($false))
 
 Write-Host "Configuracao do Xournal++ aplicada com sucesso em: $TargetDir" -ForegroundColor Green
